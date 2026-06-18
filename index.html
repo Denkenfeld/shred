@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SHREDDER KINGDOM</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+        :root {
+            --bg-color: #1a1a24;
+            --panel-bg: rgba(20, 20, 30, 0.9);
+            --accent: #ff5e00;
+            --accent-glow: #ff8c00;
+            --cube-color: #00ffcc;
+            --text-color: #e0e0e0;
+            --gold: #ffd700;
+            --belt-height: 120px;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'VT323', monospace;
+            height: 100vh;
+            width: 100vw;
+            transition: background-color 10s ease;
+            position: relative;
+        }
+
+        @keyframes dayNight {
+            0%, 10% { background-color: #0a0a10; }
+            30%, 70% { background-color: #2c3e50; }
+            90%, 100% { background-color: #0a0a10; }
+        }
+        .day-night {
+            animation: dayNight 120s infinite linear;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: -3;
+        }
+
+        /* Screen Shake */
+        @keyframes shake {
+            0% { transform: translate(3px, 3px) rotate(0deg); }
+            10% { transform: translate(-3px, -4px) rotate(-2deg); }
+            20% { transform: translate(-5px, 0px) rotate(2deg); }
+            30% { transform: translate(5px, 4px) rotate(0deg); }
+            40% { transform: translate(3px, -3px) rotate(2deg); }
+            50% { transform: translate(-3px, 4px) rotate(-2deg); }
+            60% { transform: translate(-5px, 3px) rotate(0deg); }
+            70% { transform: translate(5px, 3px) rotate(-2deg); }
+            80% { transform: translate(-3px, -3px) rotate(2deg); }
+            90% { transform: translate(3px, 4px) rotate(0deg); }
+            100% { transform: translate(3px, -4px) rotate(-2deg); }
+        }
+        .shake-light { animation: shake 0.3s; }
+        .shake-heavy { animation: shake 0.8s; transform-origin: center; }
+
+        #header {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            padding: 15px 30px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.9) 0%, transparent 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .stat-box { font-size: 2.5rem; text-shadow: 0 0 10px var(--cube-color); color: var(--cube-color); }
+        #tier-display { font-size: 1.8rem; color: var(--accent); text-shadow: 0 0 5px var(--accent-glow); }
+
+        #audio-interaction-banner {
+            position: absolute;
+            top: 60px; left: 30px;
+            background: rgba(255, 94, 0, 0.2);
+            border: 1px dashed var(--accent);
+            padding: 5px 10px; font-size: 1.2rem; color: #fff;
+            border-radius: 4px; z-index: 101; pointer-events: none;
+            animation: pulseBanner 1.5s infinite alternate;
+        }
+        @keyframes pulseBanner { 0% { opacity: 0.6; } 100% { opacity: 1; } }
+
+        #upgrades-panel {
+            position: absolute; right: 0; top: 0;
+            width: 320px; height: 100%;
+            background: var(--panel-bg); border-left: 3px solid var(--accent);
+            padding: 20px; overflow-y: auto; z-index: 150;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.8);
+        }
+        #upgrades-panel h2 {
+            margin-top: 0; color: var(--accent); text-align: center;
+            text-shadow: 0 0 8px var(--accent-glow); border-bottom: 2px dashed #444;
+            padding-bottom: 10px; font-size: 2rem;
+        }
+
+        .upgrade-btn {
+            background: #2a2a35; border: 2px solid #444; color: white;
+            font-family: inherit; width: 100%; padding: 15px 10px; margin-bottom: 10px;
+            cursor: pointer; text-align: left; transition: all 0.2s; position: relative; overflow: hidden;
+        }
+        .upgrade-btn:hover { border-color: var(--accent); box-shadow: 0 0 10px rgba(255, 94, 0, 0.3); transform: scale(1.02); }
+        .upgrade-btn:disabled { opacity: 0.5; cursor: not-allowed; border-color: #222; }
+        .upgrade-btn .name { font-size: 1.3rem; display: block; }
+        .upgrade-btn .cost { color: var(--cube-color); font-size: 1.1rem; margin-top: 5px; display: block; }
+        .upgrade-btn .lvl { position: absolute; right: 10px; top: 15px; font-size: 1.3rem; color: #888; }
+
+        /* Scrapyard Floor & Window mechanics */
+        .conveyor {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%; height: var(--belt-height);
+            background: repeating-linear-gradient(90deg, #2a2a2a, #2a2a2a 30px, #1a1a1a 30px, #1a1a1a 60px);
+            z-index: 5;
+            box-shadow: inset 0 20px 20px rgba(0,0,0,0.8);
+            border-top: 4px solid #444;
+        }
+        
+        .disposal-window {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 120px; height: calc(var(--belt-height) + 150px);
+            background: #050505;
+            border-right: 8px solid #333;
+            border-top: 8px solid #333;
+            z-index: 25;
+            box-shadow: inset -20px 0 50px #000;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .disposal-window::after {
+            content: "INCINERATOR INC.";
+            color: #ff3300; font-size: 1.2rem; transform: rotate(-90deg);
+            opacity: 0.5; text-shadow: 0 0 10px red;
+        }
+
+        #the-maw {
+            position: absolute;
+            bottom: var(--belt-height);
+            left: calc(50% - 160px); 
+            transform: translateX(-50%);
+            width: 400px; height: 200px;
+            background: linear-gradient(180deg, #111, #222);
+            border-top-left-radius: 20px; border-top-right-radius: 20px;
+            border: 5px solid #333; border-bottom: none;
+            z-index: 10; display: flex; justify-content: center; align-items: flex-start;
+            box-shadow: 0 0 50px rgba(255, 94, 0, 0.2), inset 0 20px 50px rgba(0,0,0,0.9);
+            transition: width 0.3s ease;
+        }
+        
+        .maw-opening {
+            width: 85%; height: 60px;
+            background: #000; border-radius: 10px; margin-top: 20px;
+            box-shadow: inset 0 0 30px #000, 0 0 25px var(--accent-glow);
+            position: relative; overflow: hidden; display: flex;
+            justify-content: space-around; align-items: center;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        @keyframes spin-reverse { 100% { transform: rotate(-360deg); } }
+        
+        .gear { font-size: 3.5rem; color: #555; line-height: 1; text-shadow: 0 0 5px #000; }
+        .gear.left { animation: spin 1.5s linear infinite; }
+        .gear.right { animation: spin-reverse 1.5s linear infinite; }
+
+        .scrap-item {
+            position: absolute; cursor: grab;
+            display: flex; justify-content: center; align-items: center;
+            z-index: 20; filter: drop-shadow(0 15px 10px rgba(0,0,0,0.6));
+            will-change: transform, left, top;
+            transition: transform 0.1s;
+        }
+        .scrap-item:active { cursor: grabbing; transform: scale(1.05); }
+        .gold-item { filter: drop-shadow(0 0 25px var(--gold)) contrast(1.6) brightness(1.3); animation: pulseGold 1s infinite alternate; }
+        @keyframes pulseGold { 0% { filter: drop-shadow(0 0 15px var(--gold)); } 100% { filter: drop-shadow(0 0 40px var(--gold)); } }
+
+        /* Fireworks Particles */
+        .particle { position: absolute; pointer-events: none; z-index: 110; border-radius: 50%; }
+        .smoke { background: rgba(50, 50, 50, 0.8); filter: blur(4px); }
+        .spark { background: #fff; box-shadow: 0 0 8px var(--accent); }
+        .scrap-piece { background: #666; border-radius: 2px; }
+        .cube-particle { background: var(--cube-color); box-shadow: 0 0 15px var(--cube-color); width: 10px; height: 10px; border-radius: 2px; }
+        .fire-blast { background: radial-gradient(circle, #ffcc00 0%, #ff3300 70%, transparent 100%); filter: blur(2px); mix-blend-mode: screen; }
+
+        .floating-text {
+            position: absolute; color: var(--cube-color); font-size: 2.2rem; font-weight: bold;
+            pointer-events: none; z-index: 120; animation: floatUp 1s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+            text-shadow: 0 0 10px #000, 0 0 5px var(--cube-color);
+            white-space: nowrap;
+        }
+        .floating-text.air-catch {
+            color: #ffcc00;
+            text-shadow: 0 0 15px #ff3300, 0 0 5px #000;
+            font-size: 3rem;
+            z-index: 200;
+        }
+        @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-100px) scale(1.6); opacity: 0; } }
+
+        #ascension-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 1000; display: none;
+            flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; color: var(--gold);
+        }
+        #ascension-overlay h1 { font-size: 5rem; text-shadow: 0 0 20px var(--gold); margin-bottom: 10px; }
+        #ascension-overlay p { font-size: 1.8rem; color: #fff; max-width: 600px; padding: 0 20px; }
+        #ascend-btn {
+            background: transparent; border: 3px solid var(--gold); color: var(--gold);
+            font-family: inherit; font-size: 2.5rem; padding: 20px 40px; margin-top: 30px;
+            cursor: pointer; transition: 0.3s;
+        }
+        #ascend-btn:hover { background: var(--gold); color: #000; box-shadow: 0 0 30px var(--gold); }
+
+        .magnet-lines {
+            position: absolute; border: 3px dashed rgba(0, 255, 204, 0.3); border-radius: 50%;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            animation: pulse 1.5s infinite; pointer-events: none; display: none;
+        }
+        @keyframes pulse { 0% { width: 100%; height: 100%; opacity: 0.6; } 100% { width: 200%; height: 200%; opacity: 0; } }
+
+    </style>
+</head>
+<body>
+
+    <div class="day-night"></div>
+    <div class="conveyor" id="belt"></div>
+    <div class="disposal-window" id="window"></div>
+
+    <div id="header">
+        <div class="stat-box">CUBES: <span id="cube-count">0</span></div>
+        <div id="tier-display">TIER 1: JUNK</div>
+    </div>
+
+    <div id="audio-interaction-banner">Click anywhere to enable synthesized audio! 🔊</div>
+
+    <div id="the-maw">
+        <div class="magnet-lines" id="magnet-fx"></div>
+        <div class="maw-opening">
+            <div class="gear left">⚙️</div>
+            <div class="gear right">⚙️</div>
+            <div class="gear left">⚙️</div>
+            <div class="gear right">⚙️</div>
+        </div>
+    </div>
+
+    <div id="upgrades-panel">
+        <h2>UPGRADES</h2>
+        <div id="upgrade-list"></div>
+    </div>
+
+    <div id="ascension-overlay">
+        <h1>ASCENSION DETECTED</h1>
+        <p>The Maw has digested realities. Sacrifice everything to emerge with a permanent 5x value multiplier.</p>
+        <button id="ascend-btn">ASCEND REALITY</button>
+    </div>
+
+    <script>
+        // --- ADVANCED AUDIO SYNTHESIS ENGINE ---
+        const AudioFX = {
+            ctx: null,
+            init() {
+                if (this.ctx) return;
+                try {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const banner = document.getElementById('audio-interaction-banner');
+                    if (banner) banner.remove();
+                } catch(e) { console.error("Audio init failed", e); }
+            },
+            playSpawn() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.15);
+            },
+            playAirCatchBonus() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.setValueAtTime(800, now + 0.05);
+                osc.frequency.setValueAtTime(1200, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.45);
+            },
+            playShred(size, isGold) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const isHeavy = size > 200;
+                const isMassive = size > 500;
+
+                if (isGold) {
+                    const chord = [587.33, 739.99, 880.00, 1174.66, 1479.98]; 
+                    chord.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.03);
+                        gain.gain.setValueAtTime(0.3, now + idx * 0.03);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.03 + 0.8);
+                        osc.connect(gain); gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.03); osc.stop(now + idx * 0.03 + 0.85);
+                    });
+                    return;
+                }
+
+                // Layer 1: Crunchy Noise Burst
+                const bufferSize = this.ctx.sampleRate * (isMassive ? 1.0 : isHeavy ? 0.6 : 0.3);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                
+                const noiseSrc = this.ctx.createBufferSource();
+                noiseSrc.buffer = buffer;
+                
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(isHeavy ? 300 : 800, now);
+                filter.frequency.exponentialRampToValueAtTime(isMassive ? 30 : 100, now + (isMassive ? 0.8 : 0.3));
+                filter.Q.value = 1.5;
+
+                const noiseGain = this.ctx.createGain();
+                noiseGain.gain.setValueAtTime(isMassive ? 1.0 : isHeavy ? 0.8 : 0.5, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + (isMassive ? 0.9 : isHeavy ? 0.5 : 0.25));
+
+                noiseSrc.connect(filter); filter.connect(noiseGain); noiseGain.connect(this.ctx.destination);
+                noiseSrc.start(now);
+
+                // Layer 2: Metallic Clang (FM Synthesis)
+                const carr = this.ctx.createOscillator();
+                const mod = this.ctx.createOscillator();
+                const modGain = this.ctx.createGain();
+                const carrGain = this.ctx.createGain();
+
+                carr.type = 'square';
+                mod.type = 'sine';
+                
+                carr.frequency.value = isHeavy ? 120 : 350;
+                mod.frequency.value = isHeavy ? 65 : 210;
+                modGain.gain.value = 800; // Modulation depth
+
+                carrGain.gain.setValueAtTime(isHeavy ? 0.4 : 0.2, now);
+                carrGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+                mod.connect(modGain);
+                modGain.connect(carr.frequency);
+                carr.connect(carrGain);
+                carrGain.connect(this.ctx.destination);
+
+                carr.start(now); mod.start(now);
+                carr.stop(now + 0.35); mod.stop(now + 0.35);
+
+                // Layer 3: Sub Boom for heavy items
+                if (isHeavy) {
+                    const subOsc = this.ctx.createOscillator();
+                    const subGain = this.ctx.createGain();
+                    subOsc.type = 'sine';
+                    subOsc.frequency.setValueAtTime(150, now);
+                    subOsc.frequency.exponentialRampToValueAtTime(20, now + (isMassive ? 0.8 : 0.4));
+                    subGain.gain.setValueAtTime(isMassive ? 0.8 : 0.5, now);
+                    subGain.gain.exponentialRampToValueAtTime(0.001, now + (isMassive ? 0.8 : 0.4));
+                    subOsc.connect(subGain); subGain.connect(this.ctx.destination);
+                    subOsc.start(now); subOsc.stop(now + (isMassive ? 0.9 : 0.5));
+                }
+            },
+            playUpgrade() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.linearRampToValueAtTime(880, now + 0.1);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.35);
+            }
+        };
+
+        const TIERS = [
+            { name: "JUNK", items: [ {e: "🥫", s: 80}, {e: "🧊", s: 80}, {e: "🚲", s: 160} ], baseValue: 1 },
+            { name: "VEHICLES", items: [ {e: "🚗", s: 320}, {e: "🚚", s: 350}, {e: "🚌", s: 380} ], baseValue: 20 },
+            { name: "TRANSPORT", items: [ {e: "⛵", s: 450}, {e: "🚂", s: 500}, {e: "✈️", s: 550} ], baseValue: 150 },
+            { name: "STRUCTURES", items: [ {e: "🏭", s: 600}, {e: "🏢", s: 650}, {e: "🏟️", s: 700} ], baseValue: 1200 },
+            { name: "CELESTIAL", items: [ {e: "🌕", s: 800}, {e: "🛰️", s: 850}, {e: "🪐", s: 950} ], baseValue: 15000 }
+        ];
+
+        let state = {
+            cubes: 0, totalCubesEarned: 0, currentTier: 0, ascensions: 0, lastSpawnTime: 0, items: []
+        };
+
+        const UPGRADES = {
+            spawnRate: { name: "Faster Spawns", baseCost: 10, costMult: 1.45, lvl: 0, max: 20 },
+            crane: { name: "Auto Crane", baseCost: 60, costMult: 1.85, lvl: 0, max: 12 },
+            magnet: { name: "Magnet Field", baseCost: 250, costMult: 2.3, lvl: 0, max: 6 },
+            multiplier: { name: "Diamond Blades", baseCost: 500, costMult: 2.8, lvl: 0, max: 99 },
+            megaMaw: { name: "Mega Maw Chassis", baseCost: 1500, costMult: 3.5, lvl: 0, max: 6 },
+            unlockTier: { name: "Expand Target Size", baseCost: 120, costMult: 11, lvl: 0, max: 4 }
+        };
+
+        const mawEl = document.getElementById('the-maw');
+        const cubeCountEl = document.getElementById('cube-count');
+        const tierDisplayEl = document.getElementById('tier-display');
+        const upgradeListEl = document.getElementById('upgrade-list');
+        const ascensionOverlay = document.getElementById('ascension-overlay');
+        const magnetFx = document.getElementById('magnet-fx');
+
+        let isDragging = false, draggedItem = null, mouseOffset = { x: 0, y: 0 };
+        let GAME_WIDTH = window.innerWidth - 320;
+        let GAME_HEIGHT = window.innerHeight;
+        const BELT_HEIGHT = 120;
+        const BASE_GRAVITY = 0.05; // Much slower base fall speed
+
+        window.addEventListener('resize', () => { GAME_WIDTH = window.innerWidth - 320; GAME_HEIGHT = window.innerHeight; });
+
+        function init() {
+            renderUpgrades();
+            window.addEventListener('click', () => AudioFX.init(), { once: true });
+            window.addEventListener('touchstart', () => AudioFX.init(), { once: true });
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+            window.addEventListener('touchmove', onTouchMove, {passive: false});
+            window.addEventListener('touchend', onMouseUp);
+            document.getElementById('ascend-btn').addEventListener('click', ascend);
+            
+            document.getElementById('belt').style.animation = 'moveBelt 1s linear infinite';
+            const style = document.createElement('style');
+            style.innerHTML = `@keyframes moveBelt { 0% { background-position: 0 0; } 100% { background-position: -60px 0; } }`;
+            document.head.appendChild(style);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function addCubes(amount) {
+            state.cubes += amount; state.totalCubesEarned += amount;
+            updateUI();
+        }
+
+        function spendCubes(amount) {
+            if (state.cubes >= amount) { state.cubes -= amount; updateUI(); return true; }
+            return false;
+        }
+
+        function updateUI() {
+            cubeCountEl.innerText = formatNumber(state.cubes);
+            tierDisplayEl.innerText = `TIER ${state.currentTier + 1}: ${TIERS[state.currentTier].name}`;
+            
+            document.querySelectorAll('.upgrade-btn').forEach(btn => {
+                const id = btn.dataset.id; const cost = Math.floor(UPGRADES[id].baseCost * Math.pow(UPGRADES[id].costMult, UPGRADES[id].lvl));
+                const isMax = UPGRADES[id].lvl >= UPGRADES[id].max;
+                btn.disabled = state.cubes < cost || isMax;
+                btn.querySelector('.cost').innerText = isMax ? 'MAX LEVEL' : `${formatNumber(cost)} CUBES`;
+                btn.querySelector('.lvl').innerText = `Lv.${UPGRADES[id].lvl}`;
+            });
+
+            mawEl.style.width = `${400 + (UPGRADES.megaMaw.lvl * 70)}px`;
+            mawEl.style.left = `calc(50% - 160px)`; 
+            
+            if (UPGRADES.magnet.lvl > 0) {
+                magnetFx.style.display = 'block';
+                magnetFx.style.width = `${100 + (UPGRADES.magnet.lvl * 45)}%`;
+                magnetFx.style.height = `${100 + (UPGRADES.magnet.lvl * 45)}%`;
+            }
+
+            if (state.currentTier === 4 && state.totalCubesEarned >= 2000000 && state.items.length === 0 && Math.random() < 0.05) {
+                ascensionOverlay.style.display = 'flex';
+            }
+        }
+
+        function formatNumber(num) {
+            if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+            if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+            if (num >= 1e3) return (num / 1e3).toFixed(1) + 'k';
+            return Math.floor(num).toString();
+        }
+
+        function buyUpgrade(id) {
+            const upg = UPGRADES[id]; const cost = Math.floor(upg.baseCost * Math.pow(upg.costMult, upg.lvl));
+            if (upg.lvl < upg.max && spendCubes(cost)) {
+                upg.lvl++; AudioFX.playUpgrade();
+                if (id === 'unlockTier') state.currentTier++;
+                updateUI();
+            }
+        }
+
+        function renderUpgrades() {
+            upgradeListEl.innerHTML = '';
+            for (const [id, upg] of Object.entries(UPGRADES)) {
+                const btn = document.createElement('button');
+                btn.className = 'upgrade-btn'; btn.dataset.id = id;
+                btn.innerHTML = `<span class="name">${upg.name}</span><span class="cost"></span><span class="lvl"></span>`;
+                btn.onclick = () => buyUpgrade(id); upgradeListEl.appendChild(btn);
+            }
+            updateUI();
+        }
+
+        function spawnItem() {
+            let tierIdx = Math.floor(Math.random() * (state.currentTier + 1));
+            if (Math.random() > 0.4) tierIdx = state.currentTier;
+
+            const tier = TIERS[tierIdx];
+            const itemDef = tier.items[Math.floor(Math.random() * tier.items.length)];
+            const isGold = Math.random() < 0.06;
+
+            const el = document.createElement('div');
+            el.className = 'scrap-item';
+            if (isGold) el.classList.add('gold-item');
+            el.innerText = itemDef.e;
+            el.style.fontSize = `${itemDef.s}px`;
+            el.style.width = `${itemDef.s}px`;
+            el.style.height = `${itemDef.s}px`;
+            
+            const startX = Math.random() * (GAME_WIDTH - itemDef.s - 120) + 120;
+            const startY = -itemDef.s; 
+
+            el.style.left = `${startX}px`;
+            el.style.top = `${startY}px`;
+
+            el.addEventListener('mousedown', (e) => startDrag(e, el));
+            el.addEventListener('touchstart', (e) => startDrag(e.touches[0], el), {passive: false});
+
+            document.body.appendChild(el);
+            AudioFX.playSpawn();
+            
+            const itemObj = {
+                el: el, tierData: tier, isGold: isGold, size: itemDef.s,
+                id: Math.random().toString(36).substr(2, 9),
+                x: startX, y: startY, vy: 0, vx: 0, onBelt: false, hasHitGround: false
+            };
+            el.dataset.id = itemObj.id;
+            state.items.push(itemObj);
+        }
+
+        function startDrag(e, element) {
+            isDragging = true; draggedItem = element;
+            const rect = element.getBoundingClientRect();
+            mouseOffset.x = e.clientX - rect.left; mouseOffset.y = e.clientY - rect.top;
+            element.style.zIndex = 100;
+            
+            const itemObj = state.items.find(i => i.el === element);
+            if(itemObj) itemObj.onBelt = false;
+        }
+
+        function onMouseMove(e) {
+            if (!isDragging || !draggedItem) return;
+            const itemObj = state.items.find(i => i.el === draggedItem);
+            if(itemObj) {
+                itemObj.x = e.clientX - mouseOffset.x;
+                itemObj.y = e.clientY - mouseOffset.y;
+                draggedItem.style.left = `${itemObj.x}px`;
+                draggedItem.style.top = `${itemObj.y}px`;
+            }
+        }
+
+        function onTouchMove(e) {
+            if (!isDragging || !draggedItem) return;
+            e.preventDefault(); const touch = e.touches[0];
+            const itemObj = state.items.find(i => i.el === draggedItem);
+            if(itemObj) {
+                itemObj.x = touch.clientX - mouseOffset.x;
+                itemObj.y = touch.clientY - mouseOffset.y;
+                draggedItem.style.left = `${itemObj.x}px`;
+                draggedItem.style.top = `${itemObj.y}px`;
+            }
+        }
+
+        function onMouseUp(e) {
+            if (!isDragging || !draggedItem) return;
+            
+            const mawRect = mawEl.querySelector('.maw-opening').getBoundingClientRect();
+            const itemObj = state.items.find(i => i.el === draggedItem);
+
+            if (itemObj) {
+                const centerX = itemObj.x + itemObj.size / 2;
+                const centerY = itemObj.y + itemObj.size / 2;
+
+                if (centerX > mawRect.left && centerX < mawRect.right && centerY > mawRect.top && centerY < mawRect.bottom + 50) {
+                    shredItem(itemObj.id);
+                } else {
+                    itemObj.vy = 0; 
+                }
+            }
+            if (draggedItem) draggedItem.style.zIndex = 20;
+            isDragging = false; draggedItem = null;
+        }
+
+        function shredItem(id) {
+            const itemIdx = state.items.findIndex(i => i.id === id);
+            if (itemIdx === -1) return;
+            
+            const itemData = state.items[itemIdx];
+            let baseValue = itemData.tierData.baseValue;
+            if (itemData.isGold) baseValue *= 10;
+
+            const isAirCatch = !itemData.hasHitGround;
+            
+            // Base Multipliers
+            const upgMult = (1 + UPGRADES.multiplier.lvl * 0.6) * (1 + state.ascensions * 4);
+            let finalValue = Math.floor(baseValue * upgMult);
+
+            // Air Catch Bonus Mechanics
+            if (isAirCatch) {
+                finalValue *= 3; 
+                AudioFX.playAirCatchBonus();
+            }
+
+            const cx = itemData.x + itemData.size / 2;
+            const cy = itemData.y + itemData.size / 2;
+
+            itemData.el.remove();
+            state.items.splice(itemIdx, 1);
+
+            addCubes(finalValue);
+
+            createFireworks(cx, cy, itemData.size);
+            
+            const textToFloat = isAirCatch ? `AIR CATCH 3X! +${formatNumber(finalValue)}` : `+${formatNumber(finalValue)}`;
+            createFloatingText(cx, cy, textToFloat, isAirCatch);
+            
+            AudioFX.playShred(itemData.size, itemData.isGold);
+
+            if (itemData.size > 200) {
+                document.body.classList.remove('shake-heavy', 'shake-light');
+                void document.body.offsetWidth; 
+                document.body.classList.add(itemData.size > 500 ? 'shake-heavy' : 'shake-light');
+                setTimeout(() => document.body.classList.remove('shake-heavy', 'shake-light'), 800);
+            }
+        }
+
+        function createFireworks(x, y, size) {
+            const particleCount = Math.min(Math.floor(size / 4), 150); 
+            
+            const core = document.createElement('div');
+            core.className = 'particle fire-blast';
+            core.style.width = `${size}px`; core.style.height = `${size}px`;
+            core.style.left = `${x - size/2}px`; core.style.top = `${y - size/2}px`;
+            document.body.appendChild(core);
+            core.animate([
+                { transform: 'scale(0.1)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }
+            ], { duration: 400, easing: 'ease-out' }).onfinish = () => core.remove();
+
+            for (let i = 0; i < particleCount; i++) {
+                const p = document.createElement('div');
+                const randType = Math.random();
+                if (randType > 0.8) p.className = 'particle smoke';
+                else if (randType > 0.5) p.className = 'particle spark';
+                else if (randType > 0.2) p.className = 'particle scrap-piece';
+                else p.className = 'particle cube-particle';
+                
+                const pSize = (Math.random() * 15 + 5);
+                p.style.width = `${pSize}px`; p.style.height = `${pSize}px`;
+                p.style.left = `${x}px`; p.style.top = `${y}px`;
+                document.body.appendChild(p);
+
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * (size * 0.8) + 50;
+                const tx = Math.cos(angle) * velocity;
+                const tyOut = Math.sin(angle) * velocity;
+                const tyDown = tyOut + (Math.random() * 300 + 100); 
+
+                p.animate([
+                    { transform: `translate(0, 0) scale(1) rotate(0deg)`, opacity: 1, offset: 0 },
+                    { transform: `translate(${tx * 0.8}px, ${tyOut}px) scale(1.2) rotate(${Math.random()*180}deg)`, opacity: 1, offset: 0.4 },
+                    { transform: `translate(${tx}px, ${tyDown}px) scale(0) rotate(${Math.random()*360}deg)`, opacity: 0, offset: 1 }
+                ], {
+                    duration: 800 + Math.random() * 1000,
+                    easing: 'cubic-bezier(0.25, 1, 0.5, 1)' 
+                }).onfinish = () => p.remove();
+            }
+        }
+
+        function createFloatingText(x, y, text, isAirCatch) {
+            const el = document.createElement('div');
+            el.className = 'floating-text'; 
+            if (isAirCatch) el.classList.add('air-catch');
+            el.innerText = text;
+            
+            // Adjust starting point based on string length to roughly center it
+            const offset = isAirCatch ? 100 : 40;
+            el.style.left = `${x - offset}px`; el.style.top = `${y - 40}px`;
+            
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1000);
+        }
+
+        let lastCraneTime = 0;
+        function gameLoop(timestamp) {
+            const spawnInterval = Math.max(500, 3500 - (UPGRADES.spawnRate.lvl * 140));
+            if (timestamp - state.lastSpawnTime > spawnInterval && state.items.length < 30) {
+                spawnItem(); state.lastSpawnTime = timestamp;
+            }
+
+            // Slower gravity & cap speed
+            const gravity = BASE_GRAVITY + (state.currentTier * 0.02); 
+            const beltSpeed = - (3 + state.currentTier); 
+
+            state.items.forEach((item, index) => {
+                if (item.el === draggedItem) return;
+
+                if (!item.onBelt) {
+                    item.vy += gravity;
+                    if (item.vy > 12) item.vy = 12; // Terminal velocity limit so they don't fall too fast
+                    item.y += item.vy;
+                    
+                    const groundY = GAME_HEIGHT - BELT_HEIGHT - item.size + 20; 
+                    if (item.y >= groundY) {
+                        item.y = groundY; item.vy = 0; item.onBelt = true;
+                        item.hasHitGround = true; // Lost the air catch bonus
+                        item.el.style.transform = 'scale(0.95)'; 
+                        setTimeout(() => { if(item && item.el) item.el.style.transform = 'scale(1)'; }, 150);
+                    }
+                } else {
+                    item.x += beltSpeed;
+                    if (item.x < -item.size) {
+                        item.el.remove();
+                        state.items.splice(index, 1);
+                        return;
+                    }
+                }
+                
+                if (UPGRADES.magnet.lvl > 0) {
+                    const magneticPullStrength = UPGRADES.magnet.lvl * 0.8;
+                    const mawRect = mawEl.querySelector('.maw-opening').getBoundingClientRect();
+                    const mx = mawRect.left + mawRect.width / 2;
+                    const my = mawRect.top + 10;
+                    
+                    const cx = item.x + item.size/2;
+                    const cy = item.y + item.size/2;
+                    const dx = mx - cx;
+                    const dy = my - cy;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if (dist < 400 + (UPGRADES.magnet.lvl * 100)) {
+                        item.onBelt = false; 
+                        item.vy = 0; 
+                        item.x += (dx / dist) * magneticPullStrength;
+                        item.y += (dy / dist) * magneticPullStrength;
+                        
+                        if (dist < item.size * 0.5 + 20) shredItem(item.id);
+                    }
+                }
+
+                item.el.style.left = `${item.x}px`;
+                item.el.style.top = `${item.y}px`;
+            });
+
+            if (UPGRADES.crane.lvl > 0 && timestamp - lastCraneTime > (6000 / UPGRADES.crane.lvl)) {
+                const unmanagedItems = state.items.filter(item => item.el !== draggedItem);
+                if (unmanagedItems.length > 0) {
+                    const target = unmanagedItems[Math.floor(Math.random() * unmanagedItems.length)];
+                    target.onBelt = false;
+                    const mawRect = mawEl.querySelector('.maw-opening').getBoundingClientRect();
+                    target.x = mawRect.left + mawRect.width/2 - target.size/2;
+                    target.y = mawRect.top - 50;
+                    target.vy = 5; 
+                }
+                lastCraneTime = timestamp;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function ascend() {
+            state.ascensions++; state.cubes = 0; state.totalCubesEarned = 0; state.currentTier = 0;
+            for (let k in UPGRADES) UPGRADES[k].lvl = 0;
+            state.items.forEach(i => i.el.remove()); state.items = [];
+            ascensionOverlay.style.display = 'none';
+            updateUI(); renderUpgrades();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
